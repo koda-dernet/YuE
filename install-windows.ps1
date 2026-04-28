@@ -7,6 +7,7 @@
   - Chooses environment manager (uv recommended; conda alternative).
   - Offers to install Miniconda or uv if missing (winget or official installers).
   - Installs project dependencies (matches pyproject.toml: Python 3.10–3.12, PyTorch cu128).
+  - Ensures Node.js LTS for the Vite/React UI and runs npm ci in ui/ (optional; use -SkipUi to skip).
   - Downloads xcodec_mini_infer into inference/xcodec_mini_infer (required for inference).
   - Optionally pre-downloads Hugging Face LM weights into the HF cache.
 
@@ -21,6 +22,7 @@ param(
     [string]$EnvManager = '',
     [switch]$DownloadLmWeights,
     [switch]$SkipXcodec,
+    [switch]$SkipUi,
     [switch]$NonInteractive
 )
 
@@ -199,6 +201,59 @@ else {
     }
 }
 
+# --- 3. Web UI (Node.js + npm dependencies) ---
+if (-not $SkipUi) {
+    Write-Step 'Web UI (Node.js)'
+    $UiDir = Join-Path $RepoRoot 'ui'
+    $UiPackageJson = Join-Path $UiDir 'package.json'
+    if (-not (Test-Path $UiPackageJson)) {
+        Write-Host "No ui/package.json at $UiPackageJson; skipping UI setup."
+    }
+    else {
+        function Refresh-PathEnv {
+            $machine = [System.Environment]::GetEnvironmentVariable('Path', 'Machine')
+            $user = [System.Environment]::GetEnvironmentVariable('Path', 'User')
+            $env:PATH = "$machine;$user"
+        }
+
+        $haveNode = (Test-Cmd 'node') -and (Test-Cmd 'npm')
+        if (-not $haveNode) {
+            Write-Host 'Node.js or npm was not found on PATH.'
+            $doInstall = $NonInteractive -or (Read-YesNo 'Install Node.js LTS now? (winget: OpenJS.NodeJS.LTS)' $true)
+            if ($doInstall -and (Test-Cmd 'winget')) {
+                Write-Host 'Installing Node.js LTS via winget...'
+                winget install --id OpenJS.NodeJS.LTS -e --accept-package-agreements --accept-source-agreements
+                Refresh-PathEnv
+            }
+            elseif ($doInstall) {
+                Write-Host 'winget is not available. Install Node.js from https://nodejs.org/ (LTS), then re-run this script or run: cd ui; npm ci'
+            }
+            $haveNode = (Test-Cmd 'node') -and (Test-Cmd 'npm')
+        }
+
+        if ($haveNode) {
+            Push-Location $UiDir
+            try {
+                $lock = Join-Path $UiDir 'package-lock.json'
+                if (Test-Path $lock) {
+                    Write-Host 'Running npm ci in ui/ ...'
+                    npm ci
+                }
+                else {
+                    Write-Host 'Running npm install in ui/ (no package-lock.json) ...'
+                    npm install
+                }
+            }
+            finally {
+                Pop-Location
+            }
+        }
+        else {
+            Write-Warning 'Node.js/npm still not on PATH; skipped UI dependencies. Install Node.js, open a new terminal if needed, then: cd ui; npm ci'
+        }
+    }
+}
+
 # Helper: run Python -c string
 function Invoke-YuePython([string]$Code) {
     if ($EnvManager -eq 'uv') {
@@ -216,7 +271,7 @@ function Invoke-YuePython([string]$Code) {
     }
 }
 
-# --- 3. xcodec_mini_infer (required local checkpoint tree) ---
+# --- 4. xcodec_mini_infer (required local checkpoint tree) ---
 if (-not $SkipXcodec) {
     Write-Step 'Codec checkpoints (xcodec_mini_infer)'
     if (Test-Path (Join-Path $XcodecDir 'final_ckpt')) {
@@ -260,7 +315,7 @@ Skipped. For manual setup, from the inference folder run:
     }
 }
 
-# --- 4. Optional LM weights ---
+# --- 5. Optional LM weights ---
 $lmDefault = @(
     'm-a-p/YuE-s1-7B-anneal-en-cot',
     'm-a-p/YuE-s2-1B-general'
@@ -292,8 +347,11 @@ Write-Step 'Done'
 Write-Host @"
 Next steps (run from repo root: $RepoRoot):
 
-  cd inference
-  uv run python infer.py --cuda_idx 0 --genre_txt ..\prompt_egs\genre.txt --lyrics_txt ..\prompt_egs\lyrics.txt --output_dir ..\output
+  Web UI:  cd ui
+           npm run dev
+
+  CLI inference:  cd inference
+                    uv run python infer.py --cuda_idx 0 --genre_txt ..\prompt_egs\genre.txt --lyrics_txt ..\prompt_egs\lyrics.txt --output_dir ..\output
 
 If you use conda instead of uv: conda activate yue  then  python infer.py ...  from the inference folder.
 

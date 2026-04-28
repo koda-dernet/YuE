@@ -1,0 +1,38 @@
+[project]
+name = "yue"
+version = "0.1.0"
+description = "YuE inference environment (CUDA via PyTorch cu128: Ada Lovelace + Blackwell)"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+
+dependencies = [
+    "torch",
+    "torchaudio",
+    "omegaconf",
+    "einops",
+    "numpy",
+    "transformers",
+    "sentencepiece",
+    "tqdm",
+    "tensorboard",
+    "descript-audiotools>=0.7.2",
+    "descript-audio-codec",
+    "scipy",
+    "accelerate>=0.26.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "websockets>=12.0",
+    "python-multipart>=0.0.9",
+]
+
+# PyTorch GPU wheels (not PyPI CPU builds).
+# cu128: Blackwell (sm_120) needs CUDA 12.8-class builds; Ada Lovelace (sm_89) works with these wheels too.
+# To pin another CUDA flavor, change the URL below (e.g. .../whl/cu126 for Ada-only systems).
+[tool.uv.sources]
+torch = { index = "pytorch-cuda" }
+torchaudio = { index = "pytorch-cuda" }
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

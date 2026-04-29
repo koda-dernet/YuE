@@ -38,6 +38,20 @@ def _check_model_downloaded(model_id: str) -> bool:
         return False
 
 
+def _check_xcodec_downloaded() -> bool:
+    """Validate files imported by infer.py, not just the checkpoint directory."""
+    required_paths = [
+        XCODEC_DIR / "models" / "soundstream_hubert_new.py",
+        XCODEC_DIR / "vocoder.py",
+        XCODEC_DIR / "final_ckpt" / "config.yaml",
+        XCODEC_DIR / "final_ckpt" / "ckpt_00360000.pth",
+        XCODEC_DIR / "decoders" / "config.yaml",
+        XCODEC_DIR / "decoders" / "decoder_131000.pth",
+        XCODEC_DIR / "decoders" / "decoder_151000.pth",
+    ]
+    return all(path.exists() for path in required_paths)
+
+
 @router.get("/gpu", response_model=list[GpuInfo])
 async def gpu_info() -> list[GpuInfo]:
     return [GpuInfo(**g) for g in get_gpu_info()]
@@ -53,6 +67,11 @@ async def models_info() -> list[ModelInfo]:
         )
         for mid in all_ids
     ]
+
+
+@router.get("/xcodec")
+async def xcodec_info() -> dict[str, Any]:
+    return {"present": _check_xcodec_downloaded(), "path": str(XCODEC_DIR)}
 
 
 @router.get("/tags", response_model=TagsResponse)
@@ -74,7 +93,7 @@ async def system_info() -> SystemInfo:
         )
         for mid in all_ids
     ]
-    xcodec_ok = (XCODEC_DIR / "final_ckpt" / "config.yaml").exists()
+    xcodec_ok = _check_xcodec_downloaded()
     return SystemInfo(gpus=gpus, models=models, xcodec_installed=xcodec_ok)
 
 
@@ -86,3 +105,19 @@ async def download_model(req: DownloadModelRequest) -> dict[str, str]:
 
     asyncio.create_task(_download())
     return {"status": "downloading", "model_id": req.model_id}
+
+
+@router.post("/download-xcodec")
+async def download_xcodec() -> dict[str, str]:
+    async def _download() -> None:
+        from huggingface_hub import snapshot_download
+
+        XCODEC_DIR.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(
+            snapshot_download,
+            repo_id="m-a-p/xcodec_mini_infer",
+            local_dir=str(XCODEC_DIR),
+        )
+
+    asyncio.create_task(_download())
+    return {"status": "downloading", "path": str(XCODEC_DIR)}

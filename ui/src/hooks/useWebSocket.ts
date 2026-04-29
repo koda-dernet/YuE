@@ -25,7 +25,7 @@ export function useWebSocket(
     if (!jobId) return
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const url = `${protocol}//${window.location.host}/ws/jobs/${jobId}`
+    const url = `${protocol}//${window.location.host}/api/ws/jobs/${jobId}`
     const ws = new WebSocket(url)
 
     ws.onopen = () => {

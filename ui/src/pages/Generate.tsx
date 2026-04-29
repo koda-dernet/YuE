@@ -16,6 +16,12 @@ const MODE_OPTIONS: { value: GenerateMode; label: string; desc: string }[] = [
   { value: "dual_icl", label: "Dual-Track ICL", desc: "Vocal + instrumental ref" },
 ]
 
+const MODE_TO_API: Record<GenerateMode, string> = {
+  cot: "CoT",
+  single_icl: "SingleICL",
+  dual_icl: "DualICL",
+}
+
 export default function Generate() {
   const [mode, setMode] = useState<GenerateMode>("cot")
   const [genreTags, setGenreTags] = useState("")
@@ -80,7 +86,7 @@ export default function Generate() {
   const handleGenerate = useCallback(async () => {
     setRunning(true); setOutputs(null); setProgressMessages([])
     const body: Record<string, unknown> = {
-      mode, genre_tags: genreTags, lyrics, stage1_model: stage1Model, stage2_model: stage2Model,
+      mode: MODE_TO_API[mode], genre_tags: genreTags, lyrics, stage1_model: stage1Model, stage2_model: stage2Model,
       max_new_tokens: maxNewTokens, repetition_penalty: repetitionPenalty, run_n_segments: runNSegments,
       stage2_batch_size: stage2BatchSize, seed, cuda_idx: cudaIdx, keep_intermediate: keepIntermediate,
       rescale, prompt_start_time: promptStart, prompt_end_time: promptEnd,

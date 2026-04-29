@@ -8,9 +8,11 @@ interface GenreBuilderProps {
   onChange: (value: string) => void
 }
 
-const SECTION_KEYS: (keyof TagsData)[] = ["genre", "instrument", "mood", "gender", "timbre"]
+type TagCategory = "genre" | "instrument" | "mood" | "gender" | "timbre"
 
-const SECTION_META: Record<keyof TagsData, { label: string; color: string }> = {
+const SECTION_KEYS: TagCategory[] = ["genre", "instrument", "mood", "gender", "timbre"]
+
+const SECTION_META: Record<TagCategory, { label: string; color: string }> = {
   genre:      { label: "Genre",      color: "bg-amber-500/15 text-amber-400 border-amber-500/20 hover:bg-amber-500/25" },
   instrument: { label: "Instrument", color: "bg-sky-500/15 text-sky-400 border-sky-500/20 hover:bg-sky-500/25" },
   mood:       { label: "Mood",       color: "bg-violet-500/15 text-violet-400 border-violet-500/20 hover:bg-violet-500/25" },
